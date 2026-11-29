@@ -18,7 +18,7 @@ import (
 
 func newTestCacheManager[T any]() *gocache.Cache[T] {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	return gocache.New[T](s)
@@ -276,7 +276,7 @@ func TestSetAndGet_IntType(t *testing.T) {
 
 func TestWithMaxItems_RejectsNewItem(t *testing.T) {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	mgr := gocache.New[string](s)
@@ -304,7 +304,7 @@ func TestWithMaxItems_RejectsNewItem(t *testing.T) {
 
 func TestWithMaxItems_AllowsUpdate(t *testing.T) {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	mgr := gocache.New[string](s)
@@ -475,7 +475,7 @@ func TestRemember_AutoRenew_TriggersRenew(t *testing.T) {
 
 func TestRemember_AutoRenew_TTLAboveThreshold_NoRenew(t *testing.T) {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	mgr := gocache.New[string](s)

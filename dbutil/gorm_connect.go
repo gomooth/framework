@@ -21,7 +21,7 @@ type dbHolder struct {
 	db           *gorm.DB
 	err          error
 	ready        bool
-	reconnecting bool         // 标记正在重连
+	reconnecting bool          // 标记正在重连
 	reconnectCh  chan struct{} // 重连完成信号
 }
 

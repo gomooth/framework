@@ -70,9 +70,9 @@ func (q *Query[F]) Page() IPageSpec {
 
 // queryJSON 缓存键序列化结构
 type queryJSON[F any] struct {
-	Filter   any    `json:"filter"`
-	Sort     string `json:"sort,omitempty"`
-	Page     string `json:"page,omitempty"`
+	Filter   any      `json:"filter"`
+	Sort     string   `json:"sort,omitempty"`
+	Page     string   `json:"page,omitempty"`
 	Preloads []string `json:"preloads,omitempty"`
 }
 

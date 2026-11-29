@@ -26,7 +26,7 @@ func (m *mockHandler) Handle(_ context.Context, r slog.Record) error {
 }
 
 func (m *mockHandler) WithAttrs(attrs []slog.Attr) slog.Handler { return m }
-func (m *mockHandler) WithGroup(name string) slog.Handler        { return m }
+func (m *mockHandler) WithGroup(name string) slog.Handler       { return m }
 
 func (m *mockHandler) count() int {
 	m.mu.Lock()

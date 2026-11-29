@@ -167,10 +167,10 @@ func TestExponentialDelay_WithJitter(t *testing.T) {
 func TestExponentialDelay_NoJitter(t *testing.T) {
 	s := &ExponentialDelay{Base: 100 * time.Millisecond, Max: 0}
 	// Without jitter: exact values
-	assert.Equal(t, 100*time.Millisecond, s.Delay(0))  // 100ms * 2^0
-	assert.Equal(t, 200*time.Millisecond, s.Delay(1))  // 100ms * 2^1
-	assert.Equal(t, 400*time.Millisecond, s.Delay(2))  // 100ms * 2^2
-	assert.Equal(t, 800*time.Millisecond, s.Delay(3))  // 100ms * 2^3
+	assert.Equal(t, 100*time.Millisecond, s.Delay(0)) // 100ms * 2^0
+	assert.Equal(t, 200*time.Millisecond, s.Delay(1)) // 100ms * 2^1
+	assert.Equal(t, 400*time.Millisecond, s.Delay(2)) // 100ms * 2^2
+	assert.Equal(t, 800*time.Millisecond, s.Delay(3)) // 100ms * 2^3
 }
 
 func TestExponentialDelay_HighAttempt_ShiftClamped(t *testing.T) {

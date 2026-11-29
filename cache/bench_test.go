@@ -18,7 +18,7 @@ import (
 
 func newBenchCacheManager[T any]() *gocache.Cache[T] {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	return gocache.New[T](s)

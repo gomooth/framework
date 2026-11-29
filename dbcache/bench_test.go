@@ -19,7 +19,7 @@ import (
 
 func newBenchMemoryCacheManager() *cache.Cache[string] {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	return cache.New[string](s)

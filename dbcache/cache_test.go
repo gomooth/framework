@@ -26,7 +26,7 @@ import (
 
 func newMemoryCacheManager() *cache.Cache[string] {
 	client := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](10*time.Minute),
+		ttlcache.WithTTL[string, any](10 * time.Minute),
 	)
 	s := memstore.NewTTLCache(client)
 	return cache.New[string](s)
@@ -952,7 +952,7 @@ func TestClear_WithAll_InvalidatesCache(t *testing.T) {
 func TestAutoRenew_ExtendsTTL(t *testing.T) {
 	// 使用短过期时间验证自动续期行为
 	tc := ttlcache.New[string, any](
-		ttlcache.WithTTL[string, any](200*time.Millisecond),
+		ttlcache.WithTTL[string, any](200 * time.Millisecond),
 	)
 	s := memstore.NewTTLCache(tc)
 	mgr := cache.New[string](s)

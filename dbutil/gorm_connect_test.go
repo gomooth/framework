@@ -376,14 +376,14 @@ func TestConnectWithoutCache_InvalidDialector(t *testing.T) {
 // badDialector is a dialector that always fails on Initialize
 type badDialector struct{}
 
-func (b *badDialector) Name() string                                                { return "bad" }
-func (b *badDialector) Initialize(db *gorm.DB) error                                { return fmt.Errorf("forced error") }
-func (b *badDialector) Migrator(db *gorm.DB) gorm.Migrator                          { return nil }
-func (b *badDialector) DataTypeOf(field *schema.Field) string                       { return "" }
-func (b *badDialector) DefaultValueOf(field *schema.Field) clause.Expression        { return clause.Expr{} }
+func (b *badDialector) Name() string                                                        { return "bad" }
+func (b *badDialector) Initialize(db *gorm.DB) error                                        { return fmt.Errorf("forced error") }
+func (b *badDialector) Migrator(db *gorm.DB) gorm.Migrator                                  { return nil }
+func (b *badDialector) DataTypeOf(field *schema.Field) string                               { return "" }
+func (b *badDialector) DefaultValueOf(field *schema.Field) clause.Expression                { return clause.Expr{} }
 func (b *badDialector) BindVarTo(writer clause.Writer, stmt *gorm.Statement, v interface{}) {}
-func (b *badDialector) QuoteTo(writer clause.Writer, column string)                 {}
-func (b *badDialector) Explain(sql string, vars ...interface{}) string              { return "" }
+func (b *badDialector) QuoteTo(writer clause.Writer, column string)                         {}
+func (b *badDialector) Explain(sql string, vars ...interface{}) string                      { return "" }
 
 // --- ConnectWithReconnect ---
 

@@ -35,10 +35,10 @@ type dbCache[E, F any] struct {
 	name           string
 	autoRenew      bool // 自动延长缓存有效期
 	expiration     time.Duration
-	renewThreshold float64       // 续期阈值比例
-	codec          Codec         // 序列化编解码器
-	errorCacheTTL  time.Duration // 错误结果缓存时间，0 表示不缓存错误
-	single         singleflight.Group  // 按 name 前缀隔离，不同 dbCache 实例不会碰撞
+	renewThreshold float64            // 续期阈值比例
+	codec          Codec              // 序列化编解码器
+	errorCacheTTL  time.Duration      // 错误结果缓存时间，0 表示不缓存错误
+	single         singleflight.Group // 按 name 前缀隔离，不同 dbCache 实例不会碰撞
 	renewSingle    singleflight.Group // 续期去重，防止并发续期风暴
 	tracer         trace.Tracer
 	modelName      string

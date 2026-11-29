@@ -29,8 +29,8 @@ func (p OffsetPage) String() string {
 // 封装游标参数 + 列白名单，将散落在 pager（CursorPage 类型）、
 // gormbuild（cursorFields 白名单）和 searcher（column 参数）中的游标知识收敛为一处。
 type CursorPageSpec struct {
-	Page   pager.CursorPage // 游标分页参数（游标值、方向、每页条数）
-	Column string           // 游标对应的数据库列名
+	Page   pager.CursorPage  // 游标分页参数（游标值、方向、每页条数）
+	Column string            // 游标对应的数据库列名
 	Fields map[string]string // 游标列白名单：逻辑名 → 数据库列名
 }
 

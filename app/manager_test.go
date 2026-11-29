@@ -215,7 +215,7 @@ func TestManager_Run_StartError_Cleanup(t *testing.T) {
 	// First app starts fine, second app fails => first app should be shut down
 	shutdownCalled := make(chan struct{})
 	firstApp := &trackableApp{
-		startErr:    nil,
+		startErr:     nil,
 		shutdownHook: func() { close(shutdownCalled) },
 	}
 	failApp := &trackableApp{
