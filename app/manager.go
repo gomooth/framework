@@ -72,6 +72,14 @@ func (m *manager) Register(app IApp) {
 func (m *manager) Run(ctx context.Context) error {
 	m.log.Info("Server startup...")
 
+	// 起跑排水：清上一生命周期残留故障（shutdown 窗口内/Run 返回后上报的
+	// 错误），防同进程多次 Run（共享库形态）时误消费。真实故障最早发生在
+	// apps Start 之后（上报方均为 app 运行期），排水窗口安全。
+	select {
+	case <-failureCh:
+	default:
+	}
+
 	// 启动 app
 	for i := range m.apps {
 		startCtx := ctx
@@ -106,13 +114,27 @@ func (m *manager) Run(ctx context.Context) error {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	// 仅监听 SIGINT/SIGTERM：覆盖 kill 和 Ctrl+C 的常见场景。
 	// SIGHUP 等自定义信号需在外部 signal.Notify 处理。
-	<-quit
-	m.log.Info("Server shutting down...")
+
+	// 双路等待：外部信号（正常运维关闭，返回 nil）或运行期故障上报
+	//（ReportFailure——故障也走优雅关闭释放资源，但 Run 返回该错误，
+	// 调用方据此非零退出）
+	var runErr error
+	select {
+	case <-quit:
+		m.log.Info("Server shutting down...")
+	case err := <-failureCh:
+		runErr = err
+		m.log.Info("Server shutting down...", slog.String("reason", "app failure"))
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), m.shutdownTimeout)
 	defer cancel()
 
 	var shutdownErrs []error
+	if runErr != nil {
+		// 故障原因置首（errors.Join 顺序即拼接顺序，主因优先呈现）
+		shutdownErrs = append(shutdownErrs, runErr)
+	}
 	for i := len(m.apps) - 1; i >= 0; i-- {
 		if err := m.apps[i].Shutdown(shutdownCtx); err != nil {
 			m.log.Error("Server app shutdown failed", slog.String("component", "app"), slog.Int("index", i), slog.String("error", err.Error()))
