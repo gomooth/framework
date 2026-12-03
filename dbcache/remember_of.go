@@ -3,7 +3,7 @@ package dbcache
 import (
 	"context"
 
-	"github.com/gomooth/framework/xcode"
+	"github.com/gomooth/framework/cache"
 	"github.com/gomooth/xerror"
 )
 
@@ -25,7 +25,7 @@ func RememberOf[T, E, F any](ctx context.Context, c IDBCache[E, F], key string, 
 
 	var typed T
 	if err := codec.Unmarshal(data, &typed); err != nil {
-		return zero, xerror.WrapWithXCode(err, xcode.ErrCacheReadFailed)
+		return zero, xerror.WrapWithXCode(err, cache.ErrCacheReadFailed)
 	}
 	return typed, nil
 }

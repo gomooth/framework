@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/gomooth/framework/cache/memstore"
-	pkgxcode "github.com/gomooth/framework/xcode"
 	"github.com/gomooth/xerror"
 )
 
@@ -357,19 +356,19 @@ func TestNilManager_ReturnsErrCacheNotInitialized(t *testing.T) {
 
 	_, _, err := c.Get(ctx, "key")
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgxcode.ErrCacheNotInitialized.Code(), xe.ErrorCode())
+	assert.Equal(t, ErrCacheNotInitialized.Code(), xe.ErrorCode())
 
 	_, err = c.GetAndDelete(ctx, "key")
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgxcode.ErrCacheNotInitialized.Code(), xe.ErrorCode())
+	assert.Equal(t, ErrCacheNotInitialized.Code(), xe.ErrorCode())
 
 	err = c.Set(ctx, "key", nil, 0)
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgxcode.ErrCacheNotInitialized.Code(), xe.ErrorCode())
+	assert.Equal(t, ErrCacheNotInitialized.Code(), xe.ErrorCode())
 
 	err = c.Clear(ctx, "key")
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgxcode.ErrCacheNotInitialized.Code(), xe.ErrorCode())
+	assert.Equal(t, ErrCacheNotInitialized.Code(), xe.ErrorCode())
 }
 
 func TestWithAutoRenew(t *testing.T) {
@@ -688,7 +687,7 @@ func TestRemember_NilManager(t *testing.T) {
 
 	var xe xerror.XError
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgxcode.ErrCacheNotInitialized.Code(), xe.ErrorCode())
+	assert.Equal(t, ErrCacheNotInitialized.Code(), xe.ErrorCode())
 }
 
 func TestSetDefaultExpire(t *testing.T) {

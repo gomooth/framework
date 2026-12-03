@@ -198,14 +198,3 @@ v := validator.NewStructValidator(data)
 err := v.Validate()
 ```
 
-### [xcode](./xcode/) — 错误码
-
-分类定义错误码，自动映射 HTTP 状态。预定义通用/权限/数据库/缓存/MQ/存储等类别。
-
-```go
-// 定义自定义错误码
-ErrOrderNotFound := xcode.DefineXCode(20, 1, "order not found")
-
-// 使用
-return xerror.NewXCode(ErrOrderNotFound, "order %d not found", orderID)
-```

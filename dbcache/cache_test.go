@@ -15,7 +15,7 @@ import (
 
 	"github.com/gomooth/framework/cache/memstore"
 	"github.com/gomooth/framework/dbquery"
-	pkgXcode "github.com/gomooth/framework/xcode"
+	pkgXcode "github.com/gomooth/framework/cache"
 	"github.com/gomooth/xerror"
 	"github.com/gomooth/xerror/xcode"
 )
@@ -838,12 +838,9 @@ func TestAutoRenew_Default(t *testing.T) {
 // 项目级 xcode 断言测试
 // ============================================================
 
-func TestXCodeErrCacheSetFailed(t *testing.T) {
-	assert.Equal(t, 13002, pkgXcode.ErrCacheSetFailed.Code())
-}
 
 func TestXCodeErrCacheMiss(t *testing.T) {
-	assert.Equal(t, 13001, pkgXcode.ErrCacheMiss.Code())
+	assert.Equal(t, 10401, pkgXcode.ErrCacheMiss.Code())
 }
 
 // ============================================================

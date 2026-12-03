@@ -18,7 +18,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/gomooth/framework/telemetry"
-	pkgxcode "github.com/gomooth/framework/xcode"
 	"github.com/gomooth/utils/strutil"
 
 	"github.com/gomooth/xerror"
@@ -209,7 +208,7 @@ func (c *anyCache[T]) Get(ctx context.Context, key string) (_ *T, _ time.Duratio
 	}()
 
 	if c.cacheManager == nil {
-		return nil, 0, xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "cache: manager not initialized")
+		return nil, 0, xerror.NewXCode(ErrCacheNotInitialized, "cache: manager not initialized")
 	}
 
 	key = c.getKey(key)
@@ -234,7 +233,7 @@ func (c *anyCache[T]) GetAndDelete(ctx context.Context, key string) (_ *T, err e
 	}()
 
 	if c.cacheManager == nil {
-		return nil, xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "cache: manager not initialized")
+		return nil, xerror.NewXCode(ErrCacheNotInitialized, "cache: manager not initialized")
 	}
 
 	key = c.getKey(key)
@@ -257,7 +256,7 @@ func (c *anyCache[T]) Set(ctx context.Context, key string, val *T, expire time.D
 	}()
 
 	if c.cacheManager == nil {
-		return xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "cache: manager not initialized")
+		return xerror.NewXCode(ErrCacheNotInitialized, "cache: manager not initialized")
 	}
 
 	// 永久缓存：跳过默认过期时间的替换
@@ -308,7 +307,7 @@ func (c *anyCache[T]) Remember(
 	}()
 
 	if c.cacheManager == nil {
-		return nil, xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "cache: manager not initialized")
+		return nil, xerror.NewXCode(ErrCacheNotInitialized, "cache: manager not initialized")
 	}
 
 	cacheKey := c.getKey(key)
@@ -373,7 +372,7 @@ func (c *anyCache[T]) Clear(ctx context.Context, key string) (err error) {
 	}()
 
 	if c.cacheManager == nil {
-		return xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "cache: manager not initialized")
+		return xerror.NewXCode(ErrCacheNotInitialized, "cache: manager not initialized")
 	}
 
 	key = c.getKey(key)

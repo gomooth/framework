@@ -13,7 +13,7 @@ require (
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/gomooth/utils v0.2.0
-	github.com/gomooth/xerror v0.1.0
+	github.com/gomooth/xerror v0.2.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/mattn/go-sqlite3 v1.14.53

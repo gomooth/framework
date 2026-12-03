@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/gomooth/framework/xcode"
+	"github.com/gomooth/xerror/xcode"
 	"github.com/gomooth/xerror"
 	"gorm.io/gorm"
 )
@@ -24,10 +24,10 @@ func NewMemoryManager() IDatabaseManager {
 // Register 注册数据库连接
 func (m *memoryManager) Register(name string, dbc *gorm.DB) error {
 	if name == "" {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbmanager: connection name cannot be empty")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbmanager: connection name cannot be empty")
 	}
 	if dbc == nil {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbmanager: database connection cannot be nil")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbmanager: database connection cannot be nil")
 	}
 	m.connections.Store(name, dbc)
 	return nil
@@ -36,15 +36,15 @@ func (m *memoryManager) Register(name string, dbc *gorm.DB) error {
 // Get 获取数据库连接
 func (m *memoryManager) Get(name string) (*gorm.DB, error) {
 	if name == "" {
-		return nil, xerror.NewXCode(xcode.ErrDBConnect, "dbmanager: connection name cannot be empty")
+		return nil, xerror.NewXCode(xcode.DBConnectFailed, "dbmanager: connection name cannot be empty")
 	}
 	val, ok := m.connections.Load(name)
 	if !ok {
-		return nil, xerror.NewXCode(xcode.ErrDBConnect, fmt.Sprintf("dbmanager: connection %q not found", name))
+		return nil, xerror.NewXCode(xcode.DBConnectFailed, fmt.Sprintf("dbmanager: connection %q not found", name))
 	}
 	db, ok := val.(*gorm.DB)
 	if !ok {
-		return nil, xerror.NewXCode(xcode.ErrDBConnect, fmt.Sprintf("dbmanager: connection %q has unexpected type", name))
+		return nil, xerror.NewXCode(xcode.DBConnectFailed, fmt.Sprintf("dbmanager: connection %q has unexpected type", name))
 	}
 	return db, nil
 }
@@ -52,7 +52,7 @@ func (m *memoryManager) Get(name string) (*gorm.DB, error) {
 // Unregister 注销数据库连接
 func (m *memoryManager) Unregister(name string) error {
 	if name == "" {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbmanager: connection name cannot be empty")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbmanager: connection name cannot be empty")
 	}
 	m.connections.Delete(name)
 	return nil

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gomooth/framework/xcode"
+	"github.com/gomooth/xerror/xcode"
 	"github.com/gomooth/xerror"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -77,12 +77,12 @@ func connectWithoutCache(dialect gorm.Dialector, option *Option, plugins ...gorm
 	// 连接 db
 	db, err := gorm.Open(dialect, opt)
 	if err != nil {
-		return nil, xerror.WrapWithXCode(err, xcode.ErrDBConnect)
+		return nil, xerror.WrapWithXCode(err, xcode.DBConnectFailed)
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		return nil, xerror.WrapWithXCode(err, xcode.ErrDBConnect)
+		return nil, xerror.WrapWithXCode(err, xcode.DBConnectFailed)
 	}
 
 	if cnf != nil {
@@ -103,16 +103,16 @@ func connectWithoutCache(dialect gorm.Dialector, option *Option, plugins ...gorm
 // validateConnectOption 校验连接参数
 func validateConnectOption(option *Option) error {
 	if option == nil {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbutil: connect option is empty")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbutil: connect option is empty")
 	}
 	if option.Name == "" {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbutil: config name is invalid")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbutil: config name is invalid")
 	}
 	if option.Config == nil {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbutil: config is empty")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbutil: config is empty")
 	}
 	if len(option.Config.Driver) == 0 || len(option.Config.Dsn) == 0 {
-		return xerror.NewXCode(xcode.ErrDBConnect, "dbutil: config is invalid")
+		return xerror.NewXCode(xcode.DBConnectFailed, "dbutil: config is invalid")
 	}
 	return nil
 }
@@ -149,7 +149,7 @@ func connectOrWait(ctx context.Context, holder *dbHolder, option *Option, opt *c
 		case <-ch:
 			// 重连已完成
 		case <-ctx.Done():
-			return nil, xerror.WrapWithXCode(ctx.Err(), xcode.ErrDBConnect)
+			return nil, xerror.WrapWithXCode(ctx.Err(), xcode.DBConnectFailed)
 		}
 		holder.mu.Lock()
 		if holder.ready {
@@ -187,7 +187,7 @@ func connectOrWait(ctx context.Context, holder *dbHolder, option *Option, opt *c
 	// 再次检查 context（可能在等待锁时被取消）
 	if err := ctx.Err(); err != nil {
 		holder.err = err
-		return nil, xerror.WrapWithXCode(err, xcode.ErrDBConnect)
+		return nil, xerror.WrapWithXCode(err, xcode.DBConnectFailed)
 	}
 
 	holder.db, holder.err = connectWithoutCache(dialect, option, opt.plugins...)
@@ -206,7 +206,7 @@ func ConnectWithContext(ctx context.Context, option *Option, optBuilders ...Conn
 
 	// 检查 context 是否已取消
 	if err := ctx.Err(); err != nil {
-		return nil, xerror.WrapWithXCode(err, xcode.ErrDBConnect)
+		return nil, xerror.WrapWithXCode(err, xcode.DBConnectFailed)
 	}
 
 	opt := new(connectOption)
@@ -238,7 +238,7 @@ func Connect(option *Option, optBuilders ...ConnectOption) (*gorm.DB, error) {
 // 当检测到连接断开时可使用此函数。
 func ConnectWithReconnect(ctx context.Context, option *Option, optBuilders ...ConnectOption) (*gorm.DB, error) {
 	if option == nil {
-		return nil, xerror.NewXCode(xcode.ErrDBConnect, "dbutil: connect option is empty")
+		return nil, xerror.NewXCode(xcode.DBConnectFailed, "dbutil: connect option is empty")
 	}
 
 	// 先清理旧连接
@@ -259,7 +259,7 @@ func ConnectWith(dialect gorm.Dialector, option *Option) (*gorm.DB, error) {
 func Close(name string) error {
 	val, ok := dbRelation.LoadAndDelete(name)
 	if !ok {
-		return xerror.NewXCode(xcode.ErrDBConnect, fmt.Sprintf("dbutil: connection %q not found", name))
+		return xerror.NewXCode(xcode.DBConnectFailed, fmt.Sprintf("dbutil: connection %q not found", name))
 	}
 
 	holder := val.(*dbHolder)

@@ -13,7 +13,7 @@ import (
 	"github.com/eko/gocache/lib/v4/store"
 	"github.com/gomooth/framework/dbquery"
 	"github.com/gomooth/framework/telemetry"
-	pkgxcode "github.com/gomooth/framework/xcode"
+	pkgxcode "github.com/gomooth/framework/cache"
 
 	"github.com/redis/go-redis/v9"
 
