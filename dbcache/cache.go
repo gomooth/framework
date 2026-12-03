@@ -13,7 +13,7 @@ import (
 	"github.com/eko/gocache/lib/v4/store"
 	"github.com/gomooth/framework/dbquery"
 	"github.com/gomooth/framework/telemetry"
-	pkgxcode "github.com/gomooth/framework/cache"
+	fwcache "github.com/gomooth/framework/cache"
 
 	"github.com/redis/go-redis/v9"
 
@@ -195,7 +195,7 @@ func (s *dbCache[E, F]) cacheQuery(
 
 	var result *queryResult[E]
 	if err := s.codec.Unmarshal(cacheData, &result); err != nil {
-		return nil, xerror.WrapWithXCode(err, pkgxcode.ErrCacheReadFailed)
+		return nil, xerror.WrapWithXCode(err, fwcache.ErrCacheReadFailed)
 	}
 	return result, nil
 }
@@ -318,7 +318,7 @@ func (s *dbCache[E, F]) Clear(ctx context.Context, opts ...func(*clearOption)) (
 	}
 
 	if s.cacheManager == nil {
-		return xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "dbcache: manager not initialized")
+		return xerror.NewXCode(fwcache.ErrCacheNotInitialized, "dbcache: manager not initialized")
 	}
 
 	// 显式指定清理所有缓存
@@ -389,10 +389,10 @@ func (s *dbCache[E, F]) remember(ctx context.Context, key string, tags []string,
 	fun func(ctx context.Context) ([]byte, error),
 ) ([]byte, error) {
 	if s.cacheManager == nil {
-		return nil, xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "dbcache: manager not initialized")
+		return nil, xerror.NewXCode(fwcache.ErrCacheNotInitialized, "dbcache: manager not initialized")
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, xerror.WrapWithXCode(err, pkgxcode.ErrCacheReadFailed)
+		return nil, xerror.WrapWithXCode(err, fwcache.ErrCacheReadFailed)
 	}
 
 	cachedTags := append([]string{"dbcache", s.ownTag()}, tags...)
@@ -454,7 +454,7 @@ func (s *dbCache[E, F]) handleCacheMiss(ctx context.Context, key string, cachedT
 		errKey := key + errorCacheKeySuffix
 		if errData, _, errErr := s.cacheManager.GetWithTTL(ctx, errKey); errErr == nil {
 			dbCacheErrorCacheHitCounter.Add(ctx, 1, metric.WithAttributes(attribute.String("namespace", s.name)))
-			return nil, xerror.NewXCode(pkgxcode.ErrCacheMiss, errData)
+			return nil, xerror.NewXCode(fwcache.ErrCacheMiss, errData)
 		}
 	}
 
@@ -478,7 +478,7 @@ func (s *dbCache[E, F]) queryAndCache(ctx context.Context, key string, cachedTag
 
 	result, ok := v.([]byte)
 	if !ok {
-		return nil, xerror.NewXCode(pkgxcode.ErrCacheReadFailed, "cache store result type assertion failed")
+		return nil, xerror.NewXCode(fwcache.ErrCacheReadFailed, "cache store result type assertion failed")
 	}
 	return result, nil
 }
@@ -537,7 +537,7 @@ func (s *dbCache[E, F]) Forget(ctx context.Context, key string) (err error) {
 		recordDBCacheDuration(ctx, s.name, "forget", time.Since(start), err)
 	}()
 	if s.cacheManager == nil {
-		return xerror.NewXCode(pkgxcode.ErrCacheNotInitialized, "dbcache: manager not initialized")
+		return xerror.NewXCode(fwcache.ErrCacheNotInitialized, "dbcache: manager not initialized")
 	}
 
 	tags := []string{

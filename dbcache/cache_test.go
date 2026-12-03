@@ -15,7 +15,7 @@ import (
 
 	"github.com/gomooth/framework/cache/memstore"
 	"github.com/gomooth/framework/dbquery"
-	pkgXcode "github.com/gomooth/framework/cache"
+	fwcache "github.com/gomooth/framework/cache"
 	"github.com/gomooth/xerror"
 	"github.com/gomooth/xerror/xcode"
 )
@@ -246,7 +246,7 @@ func TestFirst_NilCacheManager(t *testing.T) {
 	assert.Error(t, err)
 	var xe xerror.XError
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgXcode.ErrCacheNotInitialized.Code(), xe.XCode().Code())
+	assert.Equal(t, fwcache.ErrCacheNotInitialized.Code(), xe.XCode().Code())
 }
 
 func TestFirst_QueryError(t *testing.T) {
@@ -315,7 +315,7 @@ func TestRemember_NilCacheManager(t *testing.T) {
 	assert.Error(t, err)
 	var xe xerror.XError
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgXcode.ErrCacheNotInitialized.Code(), xe.XCode().Code())
+	assert.Equal(t, fwcache.ErrCacheNotInitialized.Code(), xe.XCode().Code())
 }
 
 func TestRemember_QueryError(t *testing.T) {
@@ -622,7 +622,7 @@ func TestClear_NilCacheManager(t *testing.T) {
 	c := New[testEntity, testFilter]("test", nil)
 	err := c.Clear(context.Background())
 	assert.Error(t, err)
-	assert.True(t, xerror.IsXCode(err, pkgXcode.ErrCacheNotInitialized))
+	assert.True(t, xerror.IsXCode(err, fwcache.ErrCacheNotInitialized))
 }
 
 func TestClear_DefaultNoOptions(t *testing.T) {
@@ -730,7 +730,7 @@ func TestForget_NilCacheManager(t *testing.T) {
 
 	var xe xerror.XError
 	assert.True(t, errors.As(err, &xe))
-	assert.Equal(t, pkgXcode.ErrCacheNotInitialized.Code(), xe.XCode().Code())
+	assert.Equal(t, fwcache.ErrCacheNotInitialized.Code(), xe.XCode().Code())
 }
 
 func TestForget_Success(t *testing.T) {
@@ -787,7 +787,7 @@ func TestErrorCache_ErrorPlaceholder(t *testing.T) {
 	// 错误占位值被命中时，应返回 ErrCacheMiss 类型的 XCode 错误
 	var xe xerror.XError
 	if errors.As(err, &xe) {
-		assert.Equal(t, pkgXcode.ErrCacheMiss.Code(), xe.XCode().Code())
+		assert.Equal(t, fwcache.ErrCacheMiss.Code(), xe.XCode().Code())
 	}
 }
 
@@ -840,7 +840,7 @@ func TestAutoRenew_Default(t *testing.T) {
 
 
 func TestXCodeErrCacheMiss(t *testing.T) {
-	assert.Equal(t, 10401, pkgXcode.ErrCacheMiss.Code())
+	assert.Equal(t, 10401, fwcache.ErrCacheMiss.Code())
 }
 
 // ============================================================
