@@ -1,6 +1,9 @@
 package dbcache
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // traceConfig OTel Span 配置
 type traceConfig struct {
@@ -15,6 +18,9 @@ type dbCacheOption struct {
 	codec          Codec         // 序列化编解码器，默认 JSON
 	errorCacheTTL  time.Duration // 错误结果缓存时间，0 表示不缓存错误
 	traceConfig    *traceConfig  // OTel Span 配置
+
+	// tagSweeper 全清时按前缀扫删自有 tag 键族，未注入时维持仅失效自身 tag 的现状
+	tagSweeper func(ctx context.Context, tagPrefix string) error
 }
 
 // WithAutoRenew 开启自动续期
@@ -86,5 +92,26 @@ func WithTraceBuildSpan() func(*dbCacheOption) {
 			o.traceConfig = &traceConfig{methodSpan: true, buildSpan: true}
 		}
 		o.traceConfig.buildSpan = true
+	}
+}
+
+// WithTagSweeper 注入 tag 键族扫删闭包，用于 ClearWithAll 时清理按维度展开、
+// 无法枚举的自有子 tag 集合键（形如 gocache_tag_dbcache:<name>:*）。
+//
+// fn 语义：扫删键集合为双模式——精确键 gocache_tag_<tagPrefix>（本实例
+// tag 集合键）∪ 冒号前缀键 gocache_tag_<tagPrefix>:*（按维度展开的子 tag
+// 集合键），逐键取 SMembers 成员（数据键）连同集合键一并删除。
+// 提醒：实例名互为前缀时（如 foo 与 foo2），宽前缀 gocache_tag_<tagPrefix>*
+// 会连带兄弟实例键族，注入方须按双模式收窄。
+// 注入后 Clear(ctx, ClearWithAll(true)) 的行为为先失效自身 tag（dbcache:<name>），
+// 再调用 fn(ctx, "dbcache:<name>")；未注入时维持仅失效自身 tag 的现状。
+//
+// 注意：通用 tag "dbcache" 为跨实例共享键，失效它会连带清空所有 dbcache 实例的缓存，
+// ClearWithAll 的语义是清空本实例，任何实现都不应点名通用 tag。
+func WithTagSweeper(fn func(ctx context.Context, tagPrefix string) error) func(*dbCacheOption) {
+	return func(o *dbCacheOption) {
+		if fn != nil {
+			o.tagSweeper = fn
+		}
 	}
 }
