@@ -11,9 +11,9 @@ import (
 
 	"github.com/eko/gocache/lib/v4/cache"
 	"github.com/eko/gocache/lib/v4/store"
+	fwcache "github.com/gomooth/framework/cache"
 	"github.com/gomooth/framework/dbquery"
 	"github.com/gomooth/framework/telemetry"
-	fwcache "github.com/gomooth/framework/cache"
 
 	"github.com/redis/go-redis/v9"
 
@@ -43,6 +43,9 @@ type dbCache[E, F any] struct {
 	tracer         trace.Tracer
 	modelName      string
 	traceConfig    *traceConfig
+
+	// tagSweeper 全清时按前缀扫删自有 tag 键族
+	tagSweeper func(ctx context.Context, tagPrefix string) error
 }
 
 // errorCacheKeySuffix 错误占位值的缓存键后缀，与正常数据完全隔离
@@ -142,6 +145,7 @@ func New[E, F any](name string, cacheManager *cache.Cache[string], opts ...func(
 		tracer:         telemetry.Tracer("dbcache"),
 		modelName:      reflect.TypeOf(new(E)).Elem().Name(),
 		traceConfig:    tc,
+		tagSweeper:     cnf.tagSweeper,
 	}
 }
 
@@ -321,11 +325,25 @@ func (s *dbCache[E, F]) Clear(ctx context.Context, opts ...func(*clearOption)) (
 		return xerror.NewXCode(fwcache.ErrCacheNotInitialized, "dbcache: manager not initialized")
 	}
 
-	// 显式指定清理所有缓存
+	// 显式指定清理所有缓存：先失效自身 tag（连同本实例全部数据键），
+	// 再经注入的扫删闭包清理按维度展开、无法枚举的自有子 tag 集合键。
+	// 通用 tag "dbcache" 为跨实例共享键，失效它会清空所有 dbcache 实例的缓存，
+	// ClearWithAll 语义是清空本实例，故不点名通用 tag。
 	if cnf.all {
-		return s.cacheManager.Invalidate(ctx, store.WithInvalidateTags([]string{
+		if err := s.cacheManager.Invalidate(ctx, store.WithInvalidateTags([]string{
 			s.ownTag(),
-		}))
+		})); err != nil {
+			return err
+		}
+		// 未注入扫删闭包时降级维持现状（仅失效自身 tag）
+		if s.tagSweeper == nil {
+			return nil
+		}
+		if err := s.tagSweeper(ctx, s.ownTag()); err != nil {
+			// 扫删失败保留已完成的失效效果，仅包装上报错误
+			return xerror.Wrap(err, "dbcache: tag sweep failed")
+		}
+		return nil
 	}
 	// 未指定任何选项时返回错误，避免静默无操作导致调用方误以为缓存已清除
 	if !cnf.single && !cnf.all {

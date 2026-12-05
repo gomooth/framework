@@ -2,6 +2,8 @@ package dbcache
 
 import (
 	"context"
+	"fmt"
+	"path"
 	"testing"
 	"time"
 
@@ -162,4 +164,130 @@ func TestRedis_Paginate_MissThenHit(t *testing.T) {
 	assert.Equal(t, 1, callCount, "should hit cache on second call")
 	assert.Equal(t, total, count)
 	assert.Equal(t, records[0].ID, result[0].ID)
+}
+
+// newRedisTagSweeper 构造与 WithTagSweeper 注入契约一致的扫删闭包：
+// 按前缀扫描 gocache_tag_<tagPrefix>* 集合键，连同其 SMembers 成员（数据键）一并删除。
+func newRedisTagSweeper(rdb *redis.Client) func(ctx context.Context, tagPrefix string) error {
+	return func(ctx context.Context, tagPrefix string) error {
+		pattern := fmt.Sprintf("gocache_tag_%s*", tagPrefix)
+		var tagKeys []string
+		iter := rdb.Scan(ctx, 0, pattern, 100).Iterator()
+		for iter.Next(ctx) {
+			tagKeys = append(tagKeys, iter.Val())
+		}
+		if err := iter.Err(); err != nil {
+			return err
+		}
+		for _, tagKey := range tagKeys {
+			members, err := rdb.SMembers(ctx, tagKey).Result()
+			if err != nil {
+				return err
+			}
+			if len(members) > 0 {
+				if err := rdb.Del(ctx, members...).Err(); err != nil {
+					return err
+				}
+			}
+			if err := rdb.Del(ctx, tagKey).Err(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// keysMatching 返回 miniredis 中匹配 glob 模式的键（miniredis Keys 不支持模式参数）
+func keysMatching(t *testing.T, mr *miniredis.Miniredis, pattern string) []string {
+	t.Helper()
+	var matched []string
+	for _, k := range mr.Keys() {
+		ok, err := path.Match(pattern, k)
+		if err != nil {
+			t.Fatalf("bad pattern %q: %v", pattern, err)
+		}
+		if ok {
+			matched = append(matched, k)
+		}
+	}
+	return matched
+}
+
+func TestClearWithAllSweeperZeroOwnFamily(t *testing.T) {
+	mgr, mr := newRedisCacheManager(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+
+	c := New[testEntity, testFilter]("test", mgr, WithTagSweeper(newRedisTagSweeper(rdb)))
+
+	// 经 First/Paginate/Remember 写入多层数据键与子 tag 集合键
+	_, _ = c.First(context.Background(), 1, func(_ context.Context) (*testEntity, error) {
+		return &testEntity{ID: 1, Name: "one"}, nil
+	})
+	q := dbquery.NewQuery(testFilter{Name: "foo"}, dbquery.WithOffsetPage[testFilter](0, 10))
+	_, _, _ = c.Paginate(context.Background(), q, func(_ context.Context) ([]*testEntity, uint, error) {
+		return []*testEntity{{ID: 1, Name: "foo"}}, 1, nil
+	})
+	_, _ = c.Remember(context.Background(), "rkey", func(_ context.Context) ([]byte, error) {
+		return []byte(`{"value":42}`), nil
+	})
+
+	// 前置：自有 tag 键族与数据键确实存在，避免空转断言
+	assert.NotEmpty(t, keysMatching(t, mr, "gocache_tag_dbcache:test*"), "own tag family keys should exist before Clear")
+	assert.NotEmpty(t, keysMatching(t, mr, "test:*"), "data keys should exist before Clear")
+
+	err := c.Clear(context.Background(), ClearWithAll(true))
+	assert.NoError(t, err)
+
+	// 自有 tag 键族（ownTag 键 + 全部子 tag 键）清零
+	assert.Empty(t, keysMatching(t, mr, "gocache_tag_dbcache:test*"), "own tag family keys should be swept")
+	// 数据键零残留
+	assert.Empty(t, keysMatching(t, mr, "test:*"), "data keys should have no residue")
+}
+
+func TestClearWithAllWithoutSweeperKeepsOwnInvalidate(t *testing.T) {
+	mgr, mr := newRedisCacheManager(t)
+	defer mr.Close()
+
+	c := New[testEntity, testFilter]("test", mgr)
+
+	_, _ = c.First(context.Background(), 1, func(_ context.Context) (*testEntity, error) {
+		return &testEntity{ID: 1, Name: "one"}, nil
+	})
+	_, _ = c.Remember(context.Background(), "rkey", func(_ context.Context) ([]byte, error) {
+		return []byte(`{"value":42}`), nil
+	})
+
+	err := c.Clear(context.Background(), ClearWithAll(true))
+	assert.NoError(t, err)
+
+	// 未注入 sweeper：ownTag 失效仍生效，数据键清空
+	assert.Empty(t, keysMatching(t, mr, "test:*"), "data keys should be cleared by own tag invalidate")
+	// ownTag 集合键本身被删（现状语义不回退）
+	assert.False(t, mr.Exists("gocache_tag_dbcache:test"), "own tag key should be deleted")
+}
+
+func TestClearWithAllGeneralTagSurvives(t *testing.T) {
+	mgr, mr := newRedisCacheManager(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+
+	c := New[testEntity, testFilter]("test", mgr, WithTagSweeper(newRedisTagSweeper(rdb)))
+	other := New[testEntity, testFilter]("other", mgr)
+
+	_, _ = c.Remember(context.Background(), "rkey", func(_ context.Context) ([]byte, error) {
+		return []byte(`{"value":42}`), nil
+	})
+	_, _ = other.Remember(context.Background(), "okey", func(_ context.Context) ([]byte, error) {
+		return []byte(`{"value":7}`), nil
+	})
+
+	err := c.Clear(context.Background(), ClearWithAll(true))
+	assert.NoError(t, err)
+
+	// 通用 tag 集合键为跨实例共享键，ClearWithAll 只清本实例，不得波及
+	assert.True(t, mr.Exists("gocache_tag_dbcache"), "general tag key must survive ClearWithAll")
+	assert.True(t, mr.Exists("other:remember:okey"), "other instance data should be untouched")
 }
