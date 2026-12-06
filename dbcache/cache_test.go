@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/eko/gocache/lib/v4/cache"
+	"github.com/eko/gocache/lib/v4/store"
 	"github.com/jellydator/ttlcache/v3"
 	"github.com/stretchr/testify/assert"
 
@@ -817,6 +818,73 @@ func TestErrorCache_NormalDataNotContaminated(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, data, result)
+}
+
+func TestErrorCacheHitRestoresXCodeIdentity(t *testing.T) {
+	mgr := newMemoryCacheManager()
+	c := New[testEntity, testFilter]("test", mgr,
+		WithErrorCacheTTL(30*time.Second),
+	)
+
+	// 构造带 XCode（码+消息）的领域错误
+	domainCode := xcode.NewWithMessage(51001, "领域自定义失败")
+	original := xerror.NewXCode(domainCode, "领域原始失败消息")
+
+	callCount := 0
+
+	// 第一次查询失败：原错误透传给调用方，身份完整
+	_, err := c.Remember(context.Background(), "xcode-err-key", func(_ context.Context) ([]byte, error) {
+		callCount++
+		return nil, original
+	})
+	assert.Error(t, err)
+	assert.Equal(t, 1, callCount)
+	assert.True(t, xerror.IsXCode(err, domainCode), "首次调用应透传原始错误")
+
+	// 错误缓存条目仍使用短 TTL（既有行为不变）
+	errKey := "test:remember:xcode-err-key" + errorCacheKeySuffix
+	_, ttl, terr := mgr.GetWithTTL(context.Background(), errKey)
+	assert.NoError(t, terr, "错误缓存条目应在首次失败后写入")
+	assert.LessOrEqual(t, ttl, 30*time.Second, "错误缓存条目应维持短 TTL")
+
+	// 第二次查询同一 key：命中错误缓存，应还原原始错误身份（码+消息）
+	_, err = c.Remember(context.Background(), "xcode-err-key", func(_ context.Context) ([]byte, error) {
+		callCount++
+		return []byte("should not reach"), nil
+	})
+	assert.Error(t, err)
+	assert.Equal(t, 1, callCount, "query should not be called when error placeholder is hit")
+
+	// 消费侧可按原码分诊
+	assert.True(t, xerror.IsXCode(err, domainCode), "错误缓存命中应还原原始 XCode 身份")
+	assert.False(t, xerror.IsXCode(err, fwcache.ErrCacheMiss), "不应退化为 ErrCacheMiss")
+
+	// 消息身份同步还原
+	var xe xerror.XError
+	if assert.True(t, errors.As(err, &xe)) {
+		assert.Equal(t, "领域原始失败消息", xe.ChainMessage())
+	}
+}
+
+func TestErrorCacheHit_LegacyStringEntryFallsBackToCacheMiss(t *testing.T) {
+	mgr := newMemoryCacheManager()
+	c := New[testEntity, testFilter]("test", mgr,
+		WithErrorCacheTTL(30*time.Second),
+	)
+
+	// 手工写入旧版纯 err.Error() 字符串形态的错误缓存条目（升级前存量条目）
+	cacheKey := "test:remember:legacy-key"
+	errKey := cacheKey + errorCacheKeySuffix
+	assert.NoError(t, mgr.Set(context.Background(), errKey, "legacy failure",
+		store.WithExpiration(30*time.Second)))
+
+	// 命中旧条目：维持既有语义，还原为 ErrCacheMiss，不误判为可还原身份
+	_, err := c.Remember(context.Background(), "legacy-key", func(_ context.Context) ([]byte, error) {
+		return []byte("should not reach"), nil
+	})
+	assert.Error(t, err)
+	assert.True(t, xerror.IsXCode(err, fwcache.ErrCacheMiss))
+	assert.Contains(t, err.Error(), "legacy failure")
 }
 
 // ============================================================

@@ -2,6 +2,7 @@ package dbcache
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -50,6 +51,49 @@ type dbCache[E, F any] struct {
 
 // errorCacheKeySuffix 错误占位值的缓存键后缀，与正常数据完全隔离
 const errorCacheKeySuffix = ":__err__"
+
+// errorCacheEntryMarker 错误缓存条目标记。旧条目为纯 err.Error() 字符串形态，
+// 解不出该标记时按既有语义回退 ErrCacheMiss。
+const errorCacheEntryMarker = "dbcache-err-v1"
+
+// errorCacheEntry 错误缓存条目：保留原错误的 XCode 身份（码+消息），
+// 命中时据此重建原始错误，消费方可按码分诊。
+type errorCacheEntry struct {
+	Marker  string `json:"marker"`
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// encodeErrorCacheEntry 将错误编码为错误缓存条目值。
+// 带 XCode 码的错误按「码+消息」结构化存储，命中时还原原始错误身份；
+// 无码错误维持纯 err.Error() 字符串形态，命中回退 ErrCacheMiss 既有语义。
+func encodeErrorCacheEntry(err error) string {
+	var xe xerror.XError
+	if errors.As(err, &xe) && xe.XCode() != nil && xe.XCode().Code() != xcode.CodeNone {
+		if data, mErr := json.Marshal(errorCacheEntry{
+			Marker:  errorCacheEntryMarker,
+			Code:    xe.XCode().Code(),
+			Message: xe.ChainMessage(),
+		}); mErr == nil {
+			return string(data)
+		}
+	}
+	return err.Error()
+}
+
+// decodeErrorCacheEntry 解码错误缓存条目并重建错误。
+// 新版「码+消息」条目经 xcode 注册表重建原始错误（httpStatus 随注册表继承）；
+// 旧版纯字符串条目维持既有语义：还原为 ErrCacheMiss。
+// 0 为禁用码（xcode 构造即 panic），按损坏条目处理走回退。
+func decodeErrorCacheEntry(data string) error {
+	var entry errorCacheEntry
+	if uErr := json.Unmarshal([]byte(data), &entry); uErr == nil &&
+		entry.Marker == errorCacheEntryMarker &&
+		entry.Code != xcode.CodeNone && entry.Code != xcode.ForbiddenCode {
+		return xerror.NewCode(entry.Code, entry.Message)
+	}
+	return xerror.NewXCode(fwcache.ErrCacheMiss, data)
+}
 
 var (
 	dbCacheHitCounter           metric.Int64Counter
@@ -472,7 +516,7 @@ func (s *dbCache[E, F]) handleCacheMiss(ctx context.Context, key string, cachedT
 		errKey := key + errorCacheKeySuffix
 		if errData, _, errErr := s.cacheManager.GetWithTTL(ctx, errKey); errErr == nil {
 			dbCacheErrorCacheHitCounter.Add(ctx, 1, metric.WithAttributes(attribute.String("namespace", s.name)))
-			return nil, xerror.NewXCode(fwcache.ErrCacheMiss, errData)
+			return nil, decodeErrorCacheEntry(errData)
 		}
 	}
 
@@ -501,14 +545,16 @@ func (s *dbCache[E, F]) queryAndCache(ctx context.Context, key string, cachedTag
 	return result, nil
 }
 
-// cacheError 将错误结果缓存到独立键，防止相同 key 的错误请求反复打到数据库
+// cacheError 将错误结果缓存到独立键，防止相同 key 的错误请求反复打到数据库。
+// 带 XCode 码的错误按「码+消息」条目存储，命中时还原原始错误身份；
+// 无码错误维持纯 err.Error() 字符串形态（旧条目，命中回退 ErrCacheMiss 语义）。
 func (s *dbCache[E, F]) cacheError(ctx context.Context, key string, cachedTags []string, err error) {
 	if s.errorCacheTTL <= 0 {
 		return
 	}
 	errKey := key + errorCacheKeySuffix
 	if setErr := s.cacheManager.Set(
-		ctx, errKey, err.Error(),
+		ctx, errKey, encodeErrorCacheEntry(err),
 		store.WithExpiration(s.errorCacheTTL),
 		store.WithTags(cachedTags),
 	); setErr != nil {
