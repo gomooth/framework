@@ -18,7 +18,7 @@ if err := mgr.Run(ctx); err != nil {
 mgr.MustRun(ctx)
 ```
 
-### [cache](./framework/cache/) — 泛型缓存
+### [cache](./cache/) — 泛型缓存
 
 基于 `gocache` 的类型安全缓存，支持命名空间隔离、容量限制、自动续期、singleflight 防击穿。集成 OTel 指标（hit/miss/evict）。
 
@@ -82,13 +82,11 @@ db := mgr.Get("platform")
 Filter/Sort/Page 三维正交分解，支持严格排序校验、默认排序、偏移量和游标分页。
 
 ```go
-query, err := dbquery.Build(db,
-    dbquery.WithFilter(filter),
-    dbquery.WithSorts("-created_at,name"),
-    dbquery.WithOffsetPage(0, 20),
-    dbquery.WithStrictSort(true),
-    dbquery.WithDefaultSort("id DESC"),
+query := dbquery.NewQuery(&UserFilter{},
+    dbquery.WithSorts[UserFilter]("-created_at"),
+    dbquery.WithOffsetPage[UserFilter](0, 20),
 )
+records, total, err := searcher.Paginate(ctx, query)
 ```
 
 ### [dbrepo](./dbrepo/) — 泛型 DAO
@@ -99,7 +97,7 @@ query, err := dbquery.Build(db,
 
 ```go
 dao, err := dbrepo.NewDAO[User](db)
-user, err := dao.First(ctx, dbrepo.WithWhere("id = ?", 1))
+user, err := dao.First(ctx, 1)
 err := dao.Create(ctx, &User{Name: "test"})
 
 // 事务
@@ -132,31 +130,20 @@ db, err := dbutil.ConnectWithReconnect(ctx, opt)
 
 ```go
 log := logger.NewFileLogger("/var/log/app.log",
-    logger.WithLevel(logger.LevelInfo),
-    logger.WithFormat(logger.Json),
-    logger.WithSampling(types.SamplingConfig{
-        Enabled:    true,
-        Threshold:  100,
-        Interval:   time.Second,
-    }),
-    logger.WithOTelLoggerProvider(otelProvider),
+    logger.WithLevelString("info"),
+    logger.WithFormatString("json"),
+    logger.WithStdPrint(true),
 )
 logger.SetDefault(log)
 ```
 
-### [metrics](./metrics/) — 指标
+### [module](./module/) — 模块协议
 
-OTel 委托模式的指标提供者，支持 Counter/Histogram/Gauge，延迟绑定（未配置 OTel 时零开销）。
+模块化单体装配协议：`IModule`（Register 装配相位 + Release 释放相位）与 `IFacade` 封印（跨模块只读契约的家族标记）。
 
-```go
-m := metrics.GetProvider().Meter("my-service")
-counter := m.Int64Counter("request.total")
-histogram := m.Float64Histogram("request.duration")
-gauge := m.Int64Gauge("active.connections")
+### [telemetry](./telemetry/) — 全局遥测
 
-counter.Add(ctx, 1, metric.WithAttributes(metrics.Attr("method", "GET")))
-gauge.Record(ctx, 42, metric.WithAttributes(metrics.Attr("pool", "main")))
-```
+OTel 全局 Provider 装配（Tracer/Meter/Logger 统一入口），供家族仓与业务侧共享注入。
 
 ### [pager](./pager/) — 分页器
 
