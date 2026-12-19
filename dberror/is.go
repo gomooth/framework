@@ -1,3 +1,8 @@
+// Package dberror 按驱动错误类型识别数据库约束冲突（MySQL / PostgreSQL / SQLite）。
+//
+// 驱动专属类型的引用受构建约束影响：go-sqlite3 的错误类型只在 cgo 构建下存在，
+// 因此 SQLite 判断放在带 cgo 构建约束的文件里，非 cgo 构建走空实现。
+// 新增其他驱动专属类型时遵守同一规则。
 package dberror
 
 import (
@@ -5,7 +10,6 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mattn/go-sqlite3"
 )
 
 // IsDuplicateEntry 判断是否为唯一约束冲突（重复条目）错误，支持 MySQL、PostgreSQL 和 SQLite
@@ -24,13 +28,7 @@ func IsDuplicateEntry(err error) bool {
 	}
 
 	// SQLite
-	var sqliteErr sqlite3.Error
-	if errors.As(err, &sqliteErr) {
-		return sqliteErr.ExtendedCode == errorCodeSQLiteConstraintUnique ||
-			sqliteErr.ExtendedCode == errorCodeSQLiteConstraintPK
-	}
-
-	return false
+	return isSQLiteDuplicateEntry(err)
 }
 
 // IsForeignKeyViolation 判断是否为外键约束违反错误

@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -101,12 +100,6 @@ func TestIsForeignKeyViolation(t *testing.T) {
 			comment: "PostgreSQL wrong error code (23505)",
 		},
 		{
-			name:    "SQLite_NotSupported",
-			err:     &sqlite3.Error{Code: sqlite3.ErrNo(19), ExtendedCode: 2067},
-			want:    false,
-			comment: "SQLite does not support foreign key violation detection",
-		},
-		{
 			name:    "GenericError",
 			err:     errors.New("some error"),
 			want:    false,
@@ -158,12 +151,6 @@ func TestIsNotNullViolation(t *testing.T) {
 			err:     &pgconn.PgError{Code: "23505"},
 			want:    false,
 			comment: "PostgreSQL wrong error code (23505)",
-		},
-		{
-			name:    "SQLite_NotSupported",
-			err:     &sqlite3.Error{Code: sqlite3.ErrNo(19), ExtendedCode: 2067},
-			want:    false,
-			comment: "SQLite does not support not null violation detection",
 		},
 		{
 			name:    "GenericError",

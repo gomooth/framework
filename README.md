@@ -55,6 +55,8 @@ dc.Clear(ctx, dbcache.ClearWithTags("user:123"))
 
 检测数据库约束冲突错误，支持 MySQL、PostgreSQL、SQLite。
 
+SQLite 识别依赖 cgo（go-sqlite3）：`CGO_ENABLED=0` 构建下 SQLite 分支为空实现。
+
 ```go
 if dberror.IsDuplicateEntry(err) {
     // 处理重复记录

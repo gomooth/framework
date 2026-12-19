@@ -6,9 +6,6 @@ const (
 
 	errorCodePostgresUniqueViolation = "23505"
 
-	errorCodeSQLiteConstraintUnique = 2067
-	errorCodeSQLiteConstraintPK     = 1555
-
 	// 外键约束违反
 	errorCodeMySQLForeignKeyViolation    = 1452
 	errorCodePostgresForeignKeyViolation = "23503"
