@@ -14,3 +14,12 @@ func TestIsSQLiteDuplicateEntryNocgo(t *testing.T) {
 	assert.False(t, isSQLiteDuplicateEntry(nil))
 	assert.False(t, isSQLiteDuplicateEntry(errors.New("UNIQUE constraint failed: users.username")))
 }
+
+// 非 cgo 下 FK / NOT NULL 同为空实现：false，不做字符串匹配。
+func TestSQLiteOtherHelpersNocgo(t *testing.T) {
+	plain := errors.New("FOREIGN KEY constraint failed")
+	assert.False(t, isSQLiteForeignKeyViolation(nil))
+	assert.False(t, isSQLiteForeignKeyViolation(plain))
+	assert.False(t, isSQLiteNotNullViolation(nil))
+	assert.False(t, isSQLiteNotNullViolation(plain))
+}

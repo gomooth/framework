@@ -30,10 +30,18 @@ func TestIsDuplicateEntrySQLite(t *testing.T) {
 	}
 }
 
-// FK / NOT NULL 的 SQLite 识别未实现：两函数对 SQLite 约束错误恒 false。
-func TestSQLiteOtherViolationsNotDetected(t *testing.T) {
+// TestSQLiteForeignKeyAndNotNullViolation：SQLite 外键 / 非空约束识别。
+// 断言自 false 翻转为 true 是本批有意的行为变更（2026-12-19，feat(dberror)）。
+func TestSQLiteForeignKeyAndNotNullViolation(t *testing.T) {
 	fk := sqlite3.Error{Code: sqlite3.ErrConstraint, ExtendedCode: sqlite3.ErrConstraintForeignKey}
 	notNull := sqlite3.Error{Code: sqlite3.ErrConstraint, ExtendedCode: sqlite3.ErrConstraintNotNull}
-	assert.False(t, IsForeignKeyViolation(fk))
-	assert.False(t, IsNotNullViolation(notNull))
+	unique := sqlite3.Error{Code: sqlite3.ErrConstraint, ExtendedCode: sqlite3.ErrConstraintUnique}
+
+	assert.True(t, IsForeignKeyViolation(fk))
+	assert.True(t, IsNotNullViolation(notNull))
+	// 交叉负向：各码只归自己的函数
+	assert.False(t, IsForeignKeyViolation(notNull))
+	assert.False(t, IsNotNullViolation(fk))
+	assert.False(t, IsForeignKeyViolation(unique))
+	assert.False(t, IsNotNullViolation(unique))
 }

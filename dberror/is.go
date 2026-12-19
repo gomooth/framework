@@ -45,7 +45,7 @@ func IsForeignKeyViolation(err error) bool {
 		return pgErr.Code == errorCodePostgresForeignKeyViolation
 	}
 
-	return false
+	return isSQLiteForeignKeyViolation(err)
 }
 
 // IsNotNullViolation 判断是否为非空约束违反错误
@@ -62,5 +62,5 @@ func IsNotNullViolation(err error) bool {
 		return pgErr.Code == errorCodePostgresNotNullViolation
 	}
 
-	return false
+	return isSQLiteNotNullViolation(err)
 }

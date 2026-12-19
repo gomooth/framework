@@ -53,7 +53,7 @@ dc.Clear(ctx, dbcache.ClearWithTags("user:123"))
 
 ### [dberror](./dberror/) — 数据库错误识别
 
-检测数据库约束冲突错误，支持 MySQL、PostgreSQL、SQLite。
+检测数据库约束冲突错误——重复键、外键、非空约束均支持 MySQL、PostgreSQL、SQLite。
 
 SQLite 识别依赖 cgo（go-sqlite3）：`CGO_ENABLED=0` 构建下 SQLite 分支为空实现。
 

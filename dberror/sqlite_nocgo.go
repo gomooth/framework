@@ -7,3 +7,9 @@ package dberror
 func isSQLiteDuplicateEntry(error) bool {
 	return false
 }
+
+// 同为空实现：非 cgo 下 SQLite 约束错误不会产生。
+func isSQLiteForeignKeyViolation(error) bool { return false }
+
+// 同为空实现：非 cgo 下 SQLite 约束错误不会产生。
+func isSQLiteNotNullViolation(error) bool { return false }
