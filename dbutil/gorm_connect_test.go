@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/stretchr/testify/assert"
-	"gorm.io/driver/sqlite"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
@@ -227,6 +229,19 @@ func TestToDialect_Unsupported(t *testing.T) {
 	assert.Nil(t, d)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "dialect convert undefined")
+}
+
+func TestToDialectSQLitePureGo(t *testing.T) {
+	d, err := toDialect("sqlite", filepath.Join(t.TempDir(), "k.db"))
+	require.NoError(t, err)
+	assert.Equal(t, "sqlite", d.Name())
+	assert.NotContains(t, fmt.Sprintf("%T", d), "mattn")
+	d2, err := toDialect("SQLITE3", ":memory:")
+	require.NoError(t, err)
+	db, err := gorm.Open(d2, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	require.NoError(t, err)
+	var v string
+	require.NoError(t, db.Raw("select sqlite_version()").Scan(&v).Error)
 }
 
 // --- Logger functions ---
