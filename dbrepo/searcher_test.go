@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/gomooth/framework/dbquery"
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/gomooth/framework/pager"
 	"github.com/gomooth/xerror"
 	"github.com/gomooth/xerror/xcode"
 	"github.com/stretchr/testify/assert"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 

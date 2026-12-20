@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/driver/sqlite"
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"gorm.io/gorm"
 )
 

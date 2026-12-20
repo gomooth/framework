@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/gomooth/framework/pager"
 	"github.com/stretchr/testify/assert"
 	"gorm.io/driver/mysql"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
