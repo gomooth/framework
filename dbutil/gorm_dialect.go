@@ -3,10 +3,10 @@ package dbutil
 import (
 	"strings"
 
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/gomooth/xerror"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
