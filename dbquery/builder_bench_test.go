@@ -3,8 +3,8 @@ package dbquery
 import (
 	"testing"
 
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/gomooth/framework/pager"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 

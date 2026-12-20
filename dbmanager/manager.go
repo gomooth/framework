@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/gomooth/xerror/xcode"
 	"github.com/gomooth/xerror"
+	"github.com/gomooth/xerror/xcode"
 	"gorm.io/gorm"
 )
 

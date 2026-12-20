@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gomooth/framework/dbutil/sqlite"
 	"github.com/stretchr/testify/assert"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 

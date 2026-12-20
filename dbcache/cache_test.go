@@ -14,9 +14,9 @@ import (
 	"github.com/jellydator/ttlcache/v3"
 	"github.com/stretchr/testify/assert"
 
+	fwcache "github.com/gomooth/framework/cache"
 	"github.com/gomooth/framework/cache/memstore"
 	"github.com/gomooth/framework/dbquery"
-	fwcache "github.com/gomooth/framework/cache"
 	"github.com/gomooth/xerror"
 	"github.com/gomooth/xerror/xcode"
 )
@@ -905,7 +905,6 @@ func TestAutoRenew_Default(t *testing.T) {
 // ============================================================
 // 项目级 xcode 断言测试
 // ============================================================
-
 
 func TestXCodeErrCacheMiss(t *testing.T) {
 	assert.Equal(t, 10401, fwcache.ErrCacheMiss.Code())
