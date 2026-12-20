@@ -1,11 +1,9 @@
-//go:build cgo
-
 package dberror
 
 import (
 	"errors"
 
-	"github.com/mattn/go-sqlite3"
+	"modernc.org/sqlite"
 )
 
 // SQLite 扩展错误码：唯一约束 / 主键约束。
@@ -22,10 +20,10 @@ const (
 
 // isSQLiteDuplicateEntry 判断 SQLite 唯一约束冲突（UNIQUE / PRIMARY KEY）。
 func isSQLiteDuplicateEntry(err error) bool {
-	var sqliteErr sqlite3.Error
+	var sqliteErr *sqlite.Error
 	if errors.As(err, &sqliteErr) {
-		return sqliteErr.ExtendedCode == errorCodeSQLiteConstraintUnique ||
-			sqliteErr.ExtendedCode == errorCodeSQLiteConstraintPK
+		return sqliteErr.Code() == errorCodeSQLiteConstraintUnique ||
+			sqliteErr.Code() == errorCodeSQLiteConstraintPK
 	}
 
 	return false
@@ -33,9 +31,9 @@ func isSQLiteDuplicateEntry(err error) bool {
 
 // isSQLiteForeignKeyViolation 判断 SQLite 外键约束违反。
 func isSQLiteForeignKeyViolation(err error) bool {
-	var sqliteErr sqlite3.Error
+	var sqliteErr *sqlite.Error
 	if errors.As(err, &sqliteErr) {
-		return sqliteErr.ExtendedCode == errorCodeSQLiteConstraintForeignKey
+		return sqliteErr.Code() == errorCodeSQLiteConstraintForeignKey
 	}
 
 	return false
@@ -43,9 +41,9 @@ func isSQLiteForeignKeyViolation(err error) bool {
 
 // isSQLiteNotNullViolation 判断 SQLite 非空约束违反。
 func isSQLiteNotNullViolation(err error) bool {
-	var sqliteErr sqlite3.Error
+	var sqliteErr *sqlite.Error
 	if errors.As(err, &sqliteErr) {
-		return sqliteErr.ExtendedCode == errorCodeSQLiteConstraintNotNull
+		return sqliteErr.Code() == errorCodeSQLiteConstraintNotNull
 	}
 
 	return false

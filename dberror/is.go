@@ -1,8 +1,6 @@
 // Package dberror 按驱动错误类型识别数据库约束冲突（MySQL / PostgreSQL / SQLite）。
 //
-// 驱动专属类型的引用受构建约束影响：go-sqlite3 的错误类型只在 cgo 构建下存在，
-// 因此 SQLite 判断放在带 cgo 构建约束的文件里，非 cgo 构建走空实现。
-// 新增其他驱动专属类型时遵守同一规则。
+// SQLite 判断断言 modernc.org/sqlite 错误类型（纯 Go，无构建约束）。
 package dberror
 
 import (
