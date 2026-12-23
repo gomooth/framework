@@ -38,8 +38,8 @@ github.com/go-resty/resty/v2 v2.17.2 h1:FQW5oHYcIlkCNrMD2lloGScxcHJ0gkjshV3qcQAy
 github.com/go-resty/resty/v2 v2.17.2/go.mod h1:kCKZ3wWmwJaNc7S29BRtUhJwy7iqmn+2mLtQrOyQlVA=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
-github.com/gomooth/utils v0.2.0 h1:Lw9p3TtkKLqpU9UWaPUMVsujI08WUGEbyy3qHHELLks=
-github.com/gomooth/utils v0.2.0/go.mod h1:WK8dGaGQ+dLJKSqF6cAHlDacEmoG5YFH9CLNf+40+Kg=
+github.com/gomooth/utils v0.3.1 h1:stQZTaxzandCe5CMgEqRnzz7b+4Beu3dbtvLAxr41hE=
+github.com/gomooth/utils v0.3.1/go.mod h1:WK8dGaGQ+dLJKSqF6cAHlDacEmoG5YFH9CLNf+40+Kg=
 github.com/gomooth/xerror v0.2.0 h1:eCn3lwif2OdpF1XoSFTnsO1rIFQQQD73uSuDaKQsVyA=
 github.com/gomooth/xerror v0.2.0/go.mod h1:yGoMRjuTCgJ6yNHW4l8OAFX5NG0b0ZmH0dYViYBFYrg=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=

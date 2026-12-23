@@ -1,12 +1,13 @@
 // 派生自 gorm.io/driver/sqlite v1.6.0（MIT License, Copyright go-gorm Authors）。
 // 本包相对上游的改动：驱动注册由 mattn/go-sqlite3 换为 modernc.org/sqlite（纯 Go，无 CGO）；
 // 默认 DriverName 为 "sqlite"；Translate 断言 modernc 错误类型；DSN 缺省补 busy_timeout。
-// 与上游同步：覆盖文件后重打上述四处补丁。
+// 与上游同步：覆盖文件后重打上述四处补丁；migrator.go 另改两处——ColumnTypes 列长度只认声明类型、recreateTable 去 RENAME 改按原名重建（见各函数注释）。
 package sqlite
 
 import (
 	"database/sql"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"gorm.io/gorm"
@@ -109,6 +110,35 @@ func (m Migrator) AlterColumn(value interface{}, name string) error {
 	})
 }
 
+// columnType 钉住 Length()：只认 DDL 声明长度，不落到驱动的 *sql.ColumnType。
+// modernc 的 ColumnTypeLength 按 query 时预 step 的首行值的存储类回推（TEXT → MaxInt64），
+// 同一张表空表与有数据返回不同长度，gorm MigrateColumn 据此对 text 列判出
+// 「长度变了」的假差异进而重建表；mattn 未实现该接口，上游派生源不受影响。
+// 不嵌入 migrator.ColumnType：嵌入字段名（类型名 ColumnType）与接口方法
+// ColumnType() 永远同名冲突，只能具名字段全委托。
+type columnType struct {
+	nested migrator.ColumnType
+}
+
+func (ct columnType) Name() string                      { return ct.nested.Name() }
+func (ct columnType) DatabaseTypeName() string          { return ct.nested.DatabaseTypeName() }
+func (ct columnType) ColumnType() (string, bool)        { return ct.nested.ColumnType() }
+func (ct columnType) PrimaryKey() (bool, bool)          { return ct.nested.PrimaryKey() }
+func (ct columnType) AutoIncrement() (bool, bool)       { return ct.nested.AutoIncrement() }
+func (ct columnType) DecimalSize() (int64, int64, bool) { return ct.nested.DecimalSize() }
+func (ct columnType) Nullable() (bool, bool)            { return ct.nested.Nullable() }
+func (ct columnType) Unique() (bool, bool)              { return ct.nested.Unique() }
+func (ct columnType) ScanType() reflect.Type            { return ct.nested.ScanType() }
+func (ct columnType) Comment() (string, bool)           { return ct.nested.Comment() }
+func (ct columnType) DefaultValue() (string, bool)      { return ct.nested.DefaultValue() }
+
+func (ct columnType) Length() (int64, bool) {
+	if ct.nested.LengthValue.Valid {
+		return ct.nested.LengthValue.Int64, true
+	}
+	return 0, false
+}
+
 // ColumnTypes return columnTypes []gorm.ColumnType and execErr error
 func (m Migrator) ColumnTypes(value interface{}) ([]gorm.ColumnType, error) {
 	columnTypes := make([]gorm.ColumnType, 0)
@@ -141,15 +171,15 @@ func (m Migrator) ColumnTypes(value interface{}) ([]gorm.ColumnType, error) {
 		}
 
 		for _, c := range rawColumnTypes {
-			columnType := migrator.ColumnType{SQLColumnType: c}
+			ct := migrator.ColumnType{SQLColumnType: c}
 			for _, column := range sqlDDL.columns {
 				if column.NameValue.String == c.Name() {
 					column.SQLColumnType = c
-					columnType = column
+					ct = column
 					break
 				}
 			}
-			columnTypes = append(columnTypes, columnType)
+			columnTypes = append(columnTypes, columnType{nested: ct})
 		}
 
 		return err
@@ -406,25 +436,31 @@ func (m Migrator) recreateTable(
 		}
 
 		newTableName := table + "__temp"
-		if err := createDDL.renameTable(newTableName, table); err != nil {
+		tmpDDL := createDDL.clone()
+		if err := tmpDDL.renameTable(newTableName, table); err != nil {
 			return err
 		}
 
 		columns := createDDL.getColumns()
-		createSQL := createDDL.compile()
+		colList := strings.Join(columns, ",")
+		// 两处 CREATE 复用同一份 sqlArgs：元素是 clause.Expr / clause.Column 等值类型，组 SQL 只读不改。
+		// 不走 ALTER TABLE RENAME：SQLite 会重解析引用被改名表的视图/触发器，DROP 之后依赖视图悬空，
+		// RENAME 即报 error in view … no such table；按原名重建不触发重解析，视图在 CREATE 后自然恢复有效。
+		steps := []struct {
+			sql  string
+			args []interface{}
+		}{
+			{tmpDDL.compile(), sqlArgs},
+			{fmt.Sprintf("INSERT INTO `%v`(%v) SELECT %v FROM `%v`", newTableName, colList, colList, table), nil},
+			{fmt.Sprintf("DROP TABLE `%v`", table), nil},
+			{createDDL.compile(), sqlArgs},
+			{fmt.Sprintf("INSERT INTO `%v`(%v) SELECT %v FROM `%v`", table, colList, colList, newTableName), nil},
+			{fmt.Sprintf("DROP TABLE `%v`", newTableName), nil},
+		}
 
 		return m.DB.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Exec(createSQL, sqlArgs...).Error; err != nil {
-				return err
-			}
-
-			queries := []string{
-				fmt.Sprintf("INSERT INTO `%v`(%v) SELECT %v FROM `%v`", newTableName, strings.Join(columns, ","), strings.Join(columns, ","), table),
-				fmt.Sprintf("DROP TABLE `%v`", table),
-				fmt.Sprintf("ALTER TABLE `%v` RENAME TO `%v`", newTableName, table),
-			}
-			for _, query := range queries {
-				if err := tx.Exec(query).Error; err != nil {
+			for _, step := range steps {
+				if err := tx.Exec(step.sql, step.args...).Error; err != nil {
 					return err
 				}
 			}
