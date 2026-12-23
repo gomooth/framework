@@ -144,17 +144,28 @@ func TestColumnTypesLengthIsDataIndependent(t *testing.T) {
 	assert.Equal(t, "64/true", filledVar["nickname"], "声明 varchar(64) 的长度取声明值")
 }
 
+func schemaVersion(t *testing.T, db *gorm.DB) int64 {
+	t.Helper()
+	var v int64
+	require.NoError(t, db.Raw("PRAGMA schema_version").Scan(&v).Error)
+	return v
+}
+
 // 表有数据 + 依赖视图时，二次 AutoMigrate 必须幂等：不改 DDL、不丢行、视图可查。
+// DDL 断言抓不住「重建出逐字相同 DDL」的假差异回归（重建产物与原表一致），
+// schema_version 只在 DDL 时递增（纯 DML/查询不变）——两者并用才钉死「无重建」。
 func TestAutoMigrateIdempotentWithDataAndDependentView(t *testing.T) {
 	db := openMigDB(t)
 	require.NoError(t, db.AutoMigrate(&migUser{}))
 	createMigView(t, db, "mig_users")
 	require.NoError(t, db.Create(&migUser{CheckedGenre: 1, Account: "admin", Nickname: "boss", State: 1}).Error)
 	before := tableDDL(t, db, "mig_users")
+	schemaVersionBefore := schemaVersion(t, db)
 
 	require.NoError(t, db.AutoMigrate(&migUser{}), "有数据时二次 AutoMigrate 不得重建表")
 
 	assert.Equal(t, before, tableDDL(t, db, "mig_users"), "二次迁移不得改变建表语句")
+	assert.Equal(t, schemaVersionBefore, schemaVersion(t, db), "二次迁移不得重建任何表（schema_version 不得变化）")
 	assert.Equal(t, int64(1), viewCount(t, db), "依赖视图须仍可查询")
 }
 
@@ -218,7 +229,9 @@ func TestRecreateTableKeepsDependentView(t *testing.T) {
 			},
 			check: func(t *testing.T, db *gorm.DB) {
 				var n int64
-				assert.Error(t, db.Raw("SELECT count(*) FROM vw_mig_users").Scan(&n).Error, "引用已删列的视图在查询时报错")
+				// 钉住「表已重新解析、仅列缺失」（no such column）这一边界：
+				// no such table 意味着视图没能重新解析表，是另一回事。
+				assert.ErrorContains(t, db.Raw("SELECT count(*) FROM vw_mig_users").Scan(&n).Error, "no such column")
 			},
 		},
 		{

@@ -446,6 +446,7 @@ func (m Migrator) recreateTable(
 		// 两处 CREATE 复用同一份 sqlArgs：元素是 clause.Expr / clause.Column 等值类型，组 SQL 只读不改。
 		// 不走 ALTER TABLE RENAME：SQLite 会重解析引用被改名表的视图/触发器，DROP 之后依赖视图悬空，
 		// RENAME 即报 error in view … no such table；按原名重建不触发重解析，视图在 CREATE 后自然恢复有效。
+		// 注意：视图若引用被删的列，重建照常成功、视图在查询时报 no such column——调用方须迁后重建此类视图。
 		steps := []struct {
 			sql  string
 			args []interface{}
