@@ -16,9 +16,14 @@ func New(opts ...func(*types.Option)) *slog.Logger {
 		opt(cnf)
 	}
 
-	var handler slog.Handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: cnf.Level,
-	})
+	handlerOpts := &slog.HandlerOptions{Level: cnf.Level}
+	var handler slog.Handler
+	switch cnf.Format {
+	case types.LogFormatJson:
+		handler = slog.NewJSONHandler(os.Stdout, handlerOpts)
+	default:
+		handler = slog.NewTextHandler(os.Stdout, handlerOpts)
+	}
 
 	// 采样（在 trace.Injector 之前，避免对将被丢弃的日志注入 trace）
 	if cnf.Sampling != nil && len(cnf.Sampling.LevelRates) > 0 {
