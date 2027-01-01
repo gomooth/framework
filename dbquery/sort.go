@@ -82,14 +82,21 @@ func (m *SortMapping) Resolve(field string) (column string, ok bool) {
 	return col, ok
 }
 
+// DefaultSortKey 返回默认排序键（数据库列名、是否倒序）。
+// 默认字段不在白名单时回退 ("id", true)，DefaultSort 的文本形态由此派生。
+func (m *SortMapping) DefaultSortKey() (column string, desc bool) {
+	col, ok := m.fields[m.defaultField]
+	if !ok {
+		return "id", true
+	}
+	return col, !strings.EqualFold(m.defaultDir, "ASC")
+}
+
 // DefaultSort 返回默认排序语句，如 "id DESC"。
 // 默认字段必须在白名单中，否则回退到 "id DESC"。
 func (m *SortMapping) DefaultSort() string {
-	col, ok := m.fields[m.defaultField]
-	if !ok {
-		return "id DESC"
-	}
-	return fmt.Sprintf("%s %s", col, m.defaultDir)
+	col, desc := m.DefaultSortKey()
+	return fmt.Sprintf("%s %s", col, sortDirectionName(desc))
 }
 
 // IsStrict 返回是否为严格排序校验模式
