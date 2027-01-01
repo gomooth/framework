@@ -21,7 +21,7 @@ func (k sortKey) text() string {
 
 // resolveSortKeys 把排序意图与映射解析为有序去重的键列表。
 // spec 为 nil 或无 sorters：mapping 非 nil 返回 [缺省键]，mapping 为 nil 返回 nil（无排序上下文）。
-// 有 sorters：mapping 为 nil 时按 NewSortMapping() 处理；未知字段严格报错、非严格 Warn 跳过（现状文案）；
+// 有 sorters：mapping 为 nil 时按 NewSortMapping() 处理；未知字段严格报错、非严格 Warn 跳过（文案沿用既有形态）；
 // 同列只保留首个；全部被跳过时回退 [缺省键]。
 func resolveSortKeys(spec ISortSpec, mapping *SortMapping) ([]sortKey, error) {
 	hasSorters := spec != nil && len(spec.Sorters()) > 0

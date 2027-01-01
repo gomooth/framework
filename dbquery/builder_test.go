@@ -203,6 +203,41 @@ func TestBuild_Sort(t *testing.T) {
 	})
 }
 
+func TestApplySort_DedupSameColumn(t *testing.T) {
+	db, mock := setupMockDB(t)
+	// sqlmock 的 SQL 匹配不锚定，显式加 ^ $ 才能断言去重后无第二个键
+	mock.ExpectQuery("^" + regexp.QuoteMeta("SELECT * FROM `test_models` WHERE `test_models`.`deleted_at` IS NULL ORDER BY id DESC") + "$").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
+	result, err := ApplySort(db.Model(&testModel{}), NewSortSpec(pager.ParseSorts("-id,id")), NewSortMapping(WithSortFields("id")))
+	assert.NoError(t, err)
+	var records []testModel
+	_ = result.Find(&records).Error
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestApplySortKeys_MultiKey(t *testing.T) {
+	db, mock := setupMockDB(t)
+	mock.ExpectQuery("^" + regexp.QuoteMeta("SELECT * FROM `test_models` WHERE `test_models`.`deleted_at` IS NULL ORDER BY created_at DESC,id ASC") + "$").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
+	result := applySortKeys(db.Model(&testModel{}), []sortKey{{column: "created_at", desc: true}, {column: "id", desc: false}})
+	var records []testModel
+	_ = result.Find(&records).Error
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBuild_NoSortContext_NoOrderBy(t *testing.T) {
+	db, mock := setupMockDB(t)
+	// gorm 的 LIMIT 以绑定变量下发，故此处期望 LIMIT ? 且参数为 20
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `test_models` WHERE `test_models`.`deleted_at` IS NULL LIMIT ?")).
+		WithArgs(20).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
+	result, err := Build(db.Model(&testModel{}), NewQuery(testFilter{}, WithOffsetPage[testFilter](0, 20)))
+	assert.NoError(t, err)
+	var records []testModel
+	_ = result.Find(&records).Error
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestBuild_Pagination(t *testing.T) {
 	db := setupTestDB(t)
 	seedTestData(t, db)
@@ -517,14 +552,17 @@ func TestSQLInjection_SortFieldWhiteList(t *testing.T) {
 
 	t.Run("lenient mode skips SQL injection in sort field", func(t *testing.T) {
 		// 攻击向量：排序字段包含 SQL 注入负载 "id; DROP TABLE users--"
-		// 预期防御：宽松模式下跳过该字段，不生成 ORDER BY
+		// 预期防御：宽松模式下跳过该字段，回退缺省 id DESC
 		mapping := NewSortMapping(WithSortFields("name", "status"))
 		spec := NewSortSpec([]pager.Sorter{{Field: "id; DROP TABLE users--", Sorted: pager.ASC}})
-		db := &gorm.DB{}
-		result, err := ApplySort(db, spec, mapping)
+		db, mock := setupMockDB(t)
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `test_models` WHERE `test_models`.`deleted_at` IS NULL ORDER BY id DESC")).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
+		result, err := ApplySort(db.Model(&testModel{}), spec, mapping)
 		assert.NoError(t, err)
-		// 非严格模式应跳过未知字段，result 不应包含额外排序
-		assert.NotNil(t, result)
+		var records []testModel
+		_ = result.Find(&records).Error
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("strict mode rejects SQL keyword as sort field", func(t *testing.T) {
@@ -540,13 +578,17 @@ func TestSQLInjection_SortFieldWhiteList(t *testing.T) {
 
 	t.Run("lenient mode skips SQL keyword as sort field", func(t *testing.T) {
 		// 攻击向量：使用 SQL 关键字 "SELECT" 作为排序字段
-		// 预期防御：宽松模式下跳过该字段
+		// 预期防御：宽松模式下跳过该字段，回退缺省 id DESC
 		mapping := NewSortMapping(WithSortFields("name"))
 		spec := NewSortSpec([]pager.Sorter{{Field: "SELECT", Sorted: pager.ASC}})
-		db := &gorm.DB{}
-		result, err := ApplySort(db, spec, mapping)
+		db, mock := setupMockDB(t)
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `test_models` WHERE `test_models`.`deleted_at` IS NULL ORDER BY id DESC")).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
+		result, err := ApplySort(db.Model(&testModel{}), spec, mapping)
 		assert.NoError(t, err)
-		assert.NotNil(t, result)
+		var records []testModel
+		_ = result.Find(&records).Error
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("strict mode rejects sort field with semicolon", func(t *testing.T) {

@@ -87,7 +87,7 @@ func BenchmarkBuild_WithCursorPage(b *testing.B) {
 			WithSorts[benchFilter]("-id"),
 			WithCursorPage[benchFilter](pager.CursorPage{
 				Value:     "100",
-				Direction: pager.CursorAfter,
+				Direction: pager.CursorBefore,
 				Limit:     20,
 			}, "id", map[string]string{"id": "id", "created_at": "created_at"}),
 		)

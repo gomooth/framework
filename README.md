@@ -81,7 +81,7 @@ db := mgr.Get("platform")
 
 ### [dbquery](./dbquery/) — 查询构建器
 
-Filter/Sort/Page 三维正交分解，支持严格排序校验、默认排序、偏移量和游标分页。
+Filter/Sort/Page 三维正交分解，支持严格排序校验、默认排序、偏移量和游标分页。游标分页按排序键对齐：游标列去重、比较方向与排序方向一致、首批补 tie-breaker；严格排序模式下后续批的方向矛盾与非首键游标列报错。
 
 ```go
 query := dbquery.NewQuery(&UserFilter{},

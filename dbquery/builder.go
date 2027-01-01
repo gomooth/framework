@@ -9,8 +9,8 @@ import (
 )
 
 // Build 将 IQuery 应用到 GORM DB 实例，一站式构建。
-// 内部按顺序调用 ApplyFilter → ApplyPreloads → ApplySort → ApplyPage，
-// 每个步骤也可独立调用。
+// 内部按顺序调用 ApplyFilter → ApplyPreloads → 排序 → 分页，
+// 分页经排序键列表与游标对齐（见 ApplyPage 注释）；每个步骤也可独立调用。
 func Build[F any](db *gorm.DB, q IQuery[F], opts ...BuildOption[F]) (*gorm.DB, error) {
 	cfg := &buildConfig[F]{}
 	for _, opt := range opts {
@@ -24,21 +24,18 @@ func Build[F any](db *gorm.DB, q IQuery[F], opts ...BuildOption[F]) (*gorm.DB, e
 	db = ApplyPreloads(db, q.Preloads())
 
 	// 3. 排序
-	sortSpec := q.Sort()
-	if sortSpec != nil && len(sortSpec.Sorters()) > 0 {
-		var err error
-		db, err = ApplySort(db, sortSpec, cfg.sortMapping)
-		if err != nil {
-			return db, err
-		}
-	} else if cfg.sortMapping != nil {
-		// 无用户排序时应用默认排序
-		db = db.Order(cfg.sortMapping.DefaultSort())
+	keys, err := resolveSortKeys(q.Sort(), cfg.sortMapping)
+	if err != nil {
+		return db, err
 	}
+	db = applySortKeys(db, keys)
 
 	// 4. 分页
 	if q.Page() != nil && !cfg.skipPage {
-		db = ApplyPage(db, q.Page())
+		db, err = applyPage(db, q.Page(), keys, cfg.sortMapping)
+		if err != nil {
+			return db, err
+		}
 	}
 
 	return db, nil
@@ -62,60 +59,104 @@ func ApplyPreloads(db *gorm.DB, preloads []string) *gorm.DB {
 	return db
 }
 
-// ApplySort 应用排序规则，使用 SortMapping 做字段映射和校验
+// ApplySort 应用排序规则，使用 SortMapping 做字段映射和校验。
+// 未知字段严格模式报错、宽松模式 Warn 跳过；同列只保留首个，全部被跳过时回退缺省排序。
 func ApplySort(db *gorm.DB, spec ISortSpec, mapping *SortMapping) (*gorm.DB, error) {
 	if mapping == nil {
 		mapping = NewSortMapping()
 	}
 
-	sorters := spec.Sorters()
-	if len(sorters) == 0 {
-		db = db.Order(mapping.DefaultSort())
-		return db, nil
+	keys, err := resolveSortKeys(spec, mapping)
+	if err != nil {
+		return db, err
 	}
-
-	for _, s := range sorters {
-		col, ok := mapping.Resolve(s.Field)
-		if !ok {
-			if mapping.IsStrict() {
-				return db, fmt.Errorf("unknown sort field: %s", s.Field)
-			}
-			slog.Warn("dbquery: unknown sort field skipped",
-				slog.String("component", "dbquery"),
-				slog.String("field", s.Field),
-			)
-			continue
-		}
-		db = db.Order(fmt.Sprintf("%s %s", col, s.Sorted.String()))
-	}
-	return db, nil
+	return applySortKeys(db, keys), nil
 }
 
-// ApplyPage 应用分页（偏移量或游标）
+// ApplyPage 应用分页（偏移量或游标）。
+// 独立调用时无排序上下文：游标列按 Direction 自排，不与排序键对齐，可能与调用方已应用的排序同列双写；
+// 经 Build 调用时按排序键列表对齐（去重、比较方向与排序方向一致、首批补 tie-breaker）。
 func ApplyPage(db *gorm.DB, page IPageSpec) *gorm.DB {
+	db, _ = applyPage(db, page, nil, nil)
+	return db
+}
+
+// applyPage 分页内部实现。keys 为空（len == 0，不比 nil）即无排序上下文：游标不与排序键对齐、按 Direction 自排。
+func applyPage(db *gorm.DB, page IPageSpec, keys []sortKey, mapping *SortMapping) (*gorm.DB, error) {
 	switch p := page.(type) {
 	case OffsetPage:
 		db = db.Offset(p.Offset).Limit(p.Limit)
 	case *CursorPageSpec:
-		if len(p.Page.Value) > 0 && len(p.Column) > 0 {
-			col, ok := p.Fields[p.Column]
-			if !ok {
-				slog.Warn("dbquery: unknown cursor field skipped",
-					slog.String("component", "dbquery"),
-					slog.String("field", p.Column),
-				)
-				db = db.Limit(p.Page.Limit)
-				return db
+		hasValue := len(p.Page.Value) > 0 && len(p.Column) > 0
+		col, ok := p.Fields[p.Column]
+		whitelisted := ok && col != ""
+		if hasValue && !whitelisted {
+			// 白名单是注入防线，映射为空列名视同未白名单：两种路径同口径，只 Warn + LIMIT（严格模式亦不升级为错误）
+			slog.Warn("dbquery: unknown cursor field skipped",
+				slog.String("component", "dbquery"),
+				slog.String("field", p.Column),
+			)
+			return db.Limit(p.Page.Limit), nil
+		}
+		if len(keys) == 0 {
+			// 无排序上下文：游标列按 Direction 自排，不与排序键对齐，可能与调用方已应用的排序同列双写
+			if hasValue {
+				if p.Page.Direction == pager.CursorBefore {
+					db = db.Where(col+" < ?", p.Page.Value).Order(col + " DESC")
+				} else {
+					db = db.Where(col+" > ?", p.Page.Value).Order(col + " ASC")
+				}
 			}
-			if p.Page.Direction == pager.CursorBefore {
-				db = db.Where(col+" < ?", p.Page.Value).Order(col + " DESC")
+			return db.Limit(p.Page.Limit), nil
+		}
+
+		// 有排序上下文：按数据库列名在键列表中定位游标列（非恒等 Fields 映射下逻辑名必然 miss）
+		strict := mapping != nil && mapping.IsStrict()
+		idx := -1
+		for i, k := range keys {
+			if k.column == col {
+				idx = i
+				break
+			}
+		}
+		// 游标列不在键列表：补为末键 tie-breaker；严格模式仅后续批判错（首批无 WHERE 无矛盾）
+		if idx == -1 && whitelisted {
+			if strict && hasValue {
+				return db, fmt.Errorf("cursor column %q is not a sort key", col)
+			}
+			tie := sortKey{column: col, desc: p.Page.Direction == pager.CursorBefore}
+			db = db.Order(tie.text())
+		}
+		if idx > 0 && strict && hasValue {
+			return db, fmt.Errorf("cursor column %q must be the first sort key", col)
+		}
+		if hasValue {
+			// 比较方向取游标列在 ORDER BY 中的方向：在键列表即键方向，否则为刚补的 tie-breaker 方向
+			desc := p.Page.Direction == pager.CursorBefore
+			if idx != -1 {
+				desc = keys[idx].desc
+				if (p.Page.Direction == pager.CursorBefore) != desc {
+					if strict {
+						return db, fmt.Errorf("cursor direction %s conflicts with sort order %s of %q",
+							cursorDirectionName(p.Page.Direction), sortDirectionName(desc), col)
+					}
+					slog.Warn("dbquery: cursor direction conflicts with sort, sort order wins",
+						slog.String("component", "dbquery"),
+						slog.String("column", col),
+						slog.String("cursor_direction", cursorDirectionName(p.Page.Direction)),
+						slog.String("sort_direction", sortDirectionName(desc)),
+					)
+				}
+			}
+			if desc {
+				db = db.Where(col+" < ?", p.Page.Value)
 			} else {
-				db = db.Where(col+" > ?", p.Page.Value).Order(col + " ASC")
+				db = db.Where(col+" > ?", p.Page.Value)
 			}
 		}
 		db = db.Limit(p.Page.Limit)
 	}
-	return db
+	return db, nil
 }
 
 // --- BuildOption 和 buildConfig ---

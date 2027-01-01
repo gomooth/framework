@@ -65,6 +65,7 @@ func WithOffsetPageMax[F any](start, limit, maxLimit int) func(*queryOption[F]) 
 // column 游标对应的数据库列名，如 "id"、"created_at"。
 // fields 游标列白名单：逻辑名 → 数据库列名。
 // 注意：column 必须在 fields 白名单中方可生效；未配置白名单时将跳过游标条件并输出警告。
+// 经 Build 携带排序上下文时游标与排序键对齐（同列去重、比较方向与排序方向一致、首批补 tie-breaker）；严格排序模式下后续批的方向矛盾与非首键游标列报错；无排序上下文时游标列按 Direction 自排。
 func WithCursorPage[F any](cursorPage pager.CursorPage, column string, fields map[string]string) func(*queryOption[F]) {
 	return func(o *queryOption[F]) {
 		if cursorPage.Limit <= 0 {
